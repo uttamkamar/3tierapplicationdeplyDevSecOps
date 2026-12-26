@@ -1,6 +1,6 @@
 # 3-Tier Application Deployment with DevSecOps
 
-This repository provides infrastructure and Jenkins pipeline setup scripts for deploying a Python-based three-tier application with Docker Compose. It includes Jenkins installation, Docker configuration, SonarQube, Trivy, Docker Scout, and Jenkins pipeline definitions.
+This repository provides infrastructure and Jenkins pipeline setup scripts for deploying a Python-based three-tier application with Docker Compose. It includes Jenkins installation, Docker configuration, SonarQube, Trivy, Docker Scout, Gitleaks secret scanning, and Jenkins pipeline definitions.
 
 The Jenkins pipeline checks out the application from an external GitHub repository and deploys it using Docker Compose. The application repository must contain a `backend/` directory and a root `docker-compose.yml` file.
 
@@ -14,6 +14,7 @@ The Jenkins pipeline checks out the application from an external GitHub reposito
 | `4th-Trivy.sh` | Installs Trivy for filesystem and container image scanning |
 | `5th-DockerScout.sh` | Installs Docker Scout CLI and updates Docker socket permissions |
 | `6th-RunSonarQube` | Starts a SonarQube LTS community container |
+| `.pre-commit-config.yaml` | Configures the Gitleaks secret-scanning pre-commit hook |
 | `7th-Pipeline-WithoutTrivy` | Jenkins pipeline with source analysis and deployment, without image scanning |
 | `7th-pipeline-withTrivy` | Jenkins pipeline with filesystem and container image scanning |
 
@@ -204,6 +205,32 @@ docker scout cves <image-name>:<tag>
 
 Docker Scout is optional and is not invoked by either Jenkins pipeline as written.
 
+## Secret scanning with Gitleaks
+
+The repository includes a pre-commit configuration that runs Gitleaks v8.24.2 to detect credentials and other secrets before changes are committed.
+
+Install the pre-commit framework and activate the hook:
+
+```bash
+sudo apt-get install -y python3-pip
+python3 -m pip install --user pre-commit
+pre-commit install
+```
+
+Run Gitleaks manually across the full repository:
+
+```bash
+pre-commit run gitleaks --all-files
+```
+
+To execute every configured pre-commit hook:
+
+```bash
+pre-commit run --all-files
+```
+
+If Gitleaks reports a secret, remove or rotate it immediately. Do not add the secret to `.gitignore` or commit a workaround that leaves the credential exposed in Git history.
+
 ## Verification
 
 After a successful build:
@@ -227,7 +254,8 @@ Open:
 - Avoid granting Jenkins unrestricted Docker socket access on shared hosts.
 - Replace `chmod 777 /var/run/docker.sock` with a least-privilege Docker group and socket policy when possible.
 - Change the SonarQube default administrator password.
-- Add secret scanning and dependency scanning to the pipeline.
+- Run the Gitleaks pre-commit hook before every commit and add equivalent secret scanning to CI.
+- Add dependency scanning to the pipeline.
 - Pin application dependencies and container image versions where possible.
 - Keep Trivy vulnerability databases and Jenkins plugins updated.
 - Protect public ports with firewall rules, reverse proxies, HTTPS, and authentication.
